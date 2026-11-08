@@ -91,6 +91,12 @@ local function Build(category, layout)
     local health = Proxy(category, "healthEnabled", "boolean", "Show player health bar", true,
         function() return Addon:GetOption("healthEnabled") end, function(v) Addon:SetHealthEnabled(v) end)
     Settings.CreateCheckbox(category, health, "Show player health directly above the range bar. Saved per character.")
+    local mana = Proxy(category, "manaEnabled", "boolean", "Show player mana bar", false,
+        function() return Addon:GetOption("manaEnabled") end, function(v) Addon:SetManaEnabled(v) end)
+    Settings.CreateCheckbox(category, mana, "Show player mana directly below the range bar. Saved per character.")
+    local druidForm = Proxy(category, "manaDruidFormOnly", "boolean", "Show mana only in Druid forms", false,
+        function() return Addon:GetOption("manaDruidFormOnly") end, function(v) Addon:SetManaDruidFormOnly(v) end)
+    Settings.CreateCheckbox(category, druidForm, "For Druids, show the mana bar only while shapeshifted. Other classes are unaffected. Saved per character.")
     local power = Proxy(category, "powerEnabled", "boolean", "Show resource bar in melee range", true,
         function() return Addon:GetOption("powerEnabled") end, function(v) Addon:SetPowerEnabled(v) end)
     Settings.CreateCheckbox(category, power, "Replace the melee-range label with your active Rage, Energy, Focus, Runic Power or other non-Mana resource. Saved per character.")

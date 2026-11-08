@@ -1,7 +1,7 @@
 local ADDON_NAME = ...
 local Addon = {}
 LH_Range = Addon
-local bar, fill, lossFill, healthFrame, healthBar, healthColorCurve, gainGlow, lossGlow, protectedGainGlow, protectedLossGlow
+local bar, fill, lossFill, healthFrame, healthBar, healthColorCurve, manaFrame, manaBar, gainGlow, lossGlow, protectedGainGlow, protectedLossGlow
 local label, cooldownLabel, cooldownClose, cooldownBinding, handle, resizing
 local previousCooldownSpell, wasOnCooldown, flashRemaining = nil, false, 0
 local lastPower, lastMaximum, lastPowerType, feedbackRemaining, activeGlow
@@ -280,7 +280,8 @@ local function StandardWidth()
 end
 local function UpdateSize()
     bar:SetSize(math.max(70, StandardWidth() * LH_RangeDB.widthFactor), 20 * LH_RangeDB.heightFactor)
-    if healthFrame then healthFrame:SetHeight(10 * LH_RangeDB.heightFactor) end
+    if healthFrame then healthFrame:SetHeight(12 * LH_RangeDB.heightFactor) end
+    if manaFrame then manaFrame:SetHeight(12 * LH_RangeDB.heightFactor) end
 end
 local function SavePosition()
     local x, y = bar:GetCenter()
@@ -543,6 +544,25 @@ local function UpdateHealth()
         else healthBar:SetStatusBarColor(.8, .12, .12) end
     end
 end
+local function UpdateMana()
+    if not manaFrame then return end
+    local show = LH_RangeDB.manaEnabled
+    if show and LH_RangeDB.manaDruidFormOnly and currentClass == "DRUID" then
+        local ok, form = pcall(GetShapeshiftForm)
+        show = ok and Public(form) and type(form) == "number" and form > 0
+    end
+    if not show or not UnitPower or not UnitPowerMax then manaFrame:Hide(); return end
+    local okMax, maximum = pcall(UnitPowerMax, "player", 0)
+    if not okMax or (Public(maximum) and (type(maximum) ~= "number" or maximum <= 0)) then
+        manaFrame:Hide()
+        return
+    end
+    manaFrame:Show()
+    local okValue, value = pcall(UnitPower, "player", 0)
+    if not okValue then return end
+    manaBar:SetMinMaxValues(0, maximum)
+    manaBar:SetValue(value)
+end
 local function SetLocked(locked)
     StopMoving()
     FinishResize()
@@ -561,6 +581,8 @@ local function Initialize()
     end
     if type(LH_RangeDB.enabled) ~= "boolean" then LH_RangeDB.enabled = true end
     if type(LH_RangeDB.healthEnabled) ~= "boolean" then LH_RangeDB.healthEnabled = true end
+    if type(LH_RangeDB.manaEnabled) ~= "boolean" then LH_RangeDB.manaEnabled = false end
+    if type(LH_RangeDB.manaDruidFormOnly) ~= "boolean" then LH_RangeDB.manaDruidFormOnly = false end
     if type(LH_RangeDB.powerEnabled) ~= "boolean" then LH_RangeDB.powerEnabled = true end
     if LH_RangeDB.locked == nil then LH_RangeDB.locked = true end
     for _, key in ipairs({"widthFactor", "heightFactor"}) do
@@ -569,7 +591,7 @@ local function Initialize()
     end
     LH_LayoutProfiles:Register(ADDON_NAME, LH_RangeDB, LH_RangeDB,
         {"position", "widthFactor", "heightFactor", "locked", "enabled",
-            "healthEnabled", "powerEnabled"})
+            "healthEnabled", "manaEnabled", "manaDruidFormOnly", "powerEnabled"})
     bar = CreateFrame("Frame", "LH_RangeFrame", UIParent, "BackdropTemplate")
     bar:SetFrameStrata("MEDIUM")
     bar:SetMovable(true)
@@ -605,6 +627,22 @@ local function Initialize()
     healthBar:SetValue(1)
     healthBar:SetStatusBarColor(.15, .7, .2)
     healthBar:EnableMouse(false)
+    manaFrame = CreateFrame("Frame", "LH_RangeManaFrame", bar, "BackdropTemplate")
+    manaFrame:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+    manaFrame:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    manaFrame:SetBackdrop(backdrop)
+    manaFrame:SetBackdropColor(0, 0, 0, 1)
+    manaFrame:SetBackdropBorderColor(.65, .59, .45, 1)
+    manaFrame:EnableMouse(false)
+    manaBar = CreateFrame("StatusBar", "LH_RangeManaBar", manaFrame)
+    manaBar:SetFrameLevel(manaFrame:GetFrameLevel() + 2)
+    manaBar:SetPoint("TOPLEFT", 3, -3)
+    manaBar:SetPoint("BOTTOMRIGHT", -3, 3)
+    manaBar:SetStatusBarTexture("Interface\\AddOns\\LH_Range\\Media\\Smooth.tga")
+    manaBar:SetMinMaxValues(0, 1)
+    manaBar:SetValue(1)
+    manaBar:SetStatusBarColor(0, .45, 1)
+    manaBar:EnableMouse(false)
     if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor
         and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear then
         healthColorCurve = C_CurveUtil.CreateColorCurve()
@@ -721,9 +759,10 @@ local function Initialize()
     handle:SetShown(not LH_RangeDB.locked)
     UpdateRange()
     UpdateHealth()
+    UpdateMana()
 end
 local events = CreateFrame("Frame")
-for _, event in ipairs({"ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "SPELLS_CHANGED", "UNIT_PET", "PET_BAR_UPDATE", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_HEALTH", "UNIT_MAXHEALTH"}) do events:RegisterEvent(event) end
+for _, event in ipairs({"ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "SPELLS_CHANGED", "UNIT_PET", "PET_BAR_UPDATE", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UPDATE_SHAPESHIFT_FORM", "UNIT_HEALTH", "UNIT_MAXHEALTH"}) do events:RegisterEvent(event) end
 events:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" then
         if name == ADDON_NAME and not bar then Initialize() end
@@ -734,12 +773,15 @@ events:SetScript("OnEvent", function(_, event, name)
         end
         if (event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
             or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER") and name ~= "player" then return end
+        if event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
+            or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER"
+            or event == "UPDATE_SHAPESHIFT_FORM" then UpdateMana() end
         if event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "UNIT_PET"
             or event == "PET_BAR_UPDATE" then RefreshSpells() end
         if event == "PLAYER_TARGET_CHANGED" then warriorZone = nil; ResetPowerFeedback() end
         UpdateSize()
         UpdateRange()
-        if event == "PLAYER_ENTERING_WORLD" then UpdateHealth() end
+        if event == "PLAYER_ENTERING_WORLD" then UpdateHealth(); UpdateMana() end
     end
 end)
 local elapsedTotal = 0
@@ -766,12 +808,13 @@ events:SetScript("OnUpdate", function(_, elapsed)
         end
     end
     elapsedTotal = elapsedTotal + elapsed
-    if elapsedTotal >= 0.1 then elapsedTotal = 0; UpdateSize(); UpdateRange() end
+    if elapsedTotal >= 0.1 then elapsedTotal = 0; UpdateSize(); UpdateRange(); UpdateMana() end
     CenterCooldownText()
 end)
 SLASH_LH_RANGE1 = "/lh_range"
 function Addon:GetOption(key)
     if LH_RangeDB and LH_RangeDB[key] ~= nil then return LH_RangeDB[key] end
+    if key == "manaEnabled" or key == "manaDruidFormOnly" then return false end
     if key == "enabled" or key == "locked" or key == "healthEnabled" or key == "powerEnabled" then return true end
     return 1
 end
@@ -786,6 +829,18 @@ function Addon:SetHealthEnabled(enabled)
     if not healthFrame then return end
     LH_RangeDB.healthEnabled = enabled == true
     healthFrame:SetShown(LH_RangeDB.healthEnabled)
+    if self.RefreshSettings then self:RefreshSettings() end
+end
+function Addon:SetManaEnabled(enabled)
+    if not manaFrame then return end
+    LH_RangeDB.manaEnabled = enabled == true
+    UpdateMana()
+    if self.RefreshSettings then self:RefreshSettings() end
+end
+function Addon:SetManaDruidFormOnly(enabled)
+    if not manaFrame then return end
+    LH_RangeDB.manaDruidFormOnly = enabled == true
+    UpdateMana()
     if self.RefreshSettings then self:RefreshSettings() end
 end
 function Addon:SetPowerEnabled(enabled)

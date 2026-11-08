@@ -6,7 +6,7 @@
 ## IconTexture: Interface\AddOns\LH_Range\Media\Icon
 ## Notes: Character-specific configurable spell-range zones and melee range.
 ## Author: LH_Range
-## Version: 1.6.0
+## Version: 1.6.1
 ## SavedVariables: LH_RangeClassDB
 ## SavedVariablesPerCharacter: LH_RangeDB
 

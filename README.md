@@ -6,7 +6,8 @@
 
 <ul>
   <li>Melee range for every class.</li>
-  <li>A text-free player health bar sits directly above the range bar at half its height. It is green from 50% health, orange from 25%, and red below 25%.</li>
+  <li>A text-free player health bar sits directly above the range bar. It is green from 50% health, orange from 25%, and red below 25%.</li>
+  <li>An optional player mana bar sits directly below the range bar at the same height as the health bar. Druids can limit it to shapeshifted forms.</li>
   <li>In melee range, a live bar for the active non-Mana resource replaces the range label (for example Rage, Energy, Focus, Runic Power or Fury). The current value appears on the bar. Gained resource briefly glows green; spent resource glows red.</li>
   <li>Built-in spell-range zones for Shamans, Hunters and Warriors, plus configurable ability checks for every class.</li>
   <li>When the ability used for the current range cue is on cooldown, its remaining time appears in parentheses beside the centered range label. The bar dims during cooldown and flashes briefly when the ability becomes available.</li>
@@ -26,11 +27,11 @@
 
 <p>Turn the bar on, unlock its preview and drag it where it is useful. The small handle below its right edge changes its size; sliders and a layout reset are available too. Lock it when you're done. Bar visibility, position and size are saved per character.</p>
 
-<p>The Target range settings also let you show or hide the player health bar and the resource bar that replaces the melee-range label. Both choices are saved per character.</p>
+<p>The Target range settings also let you show or hide the player health bar, the mana bar below the range bar, and the resource bar that replaces the melee-range label. Druids can show mana only while shapeshifted. These choices are saved per character.</p>
 
 <h2 style="color: #c78be6;">Settings profiles</h2>
 
-<p>Choose a character under <strong>Use settings from</strong> to share the range bar's position, size, lock state, visibility, health bar and resource bar choices. LH Tweaks can apply its selected source to all LH addons. Melee and yard spell assignments remain per character, even when another character supplies the display settings. <strong>This character</strong> restores your own display choices.</p>
+<p>Choose a character under <strong>Use settings from</strong> to share the range bar's position, size, lock state, visibility, health bar, mana bar and resource bar choices. LH Tweaks can apply its selected source to all LH addons. Melee and yard spell assignments remain per character, even when another character supplies the display settings. <strong>This character</strong> restores your own display choices.</p>
 
 <h2 style="color: #73c9c4;">More LH addons</h2>
 
@@ -60,6 +61,13 @@
 <p><strong>LH Tweaks is required</strong> and must be installed alongside LH Range. LH ExpBar is optional. This began as a simple range cue for my own characters; please tell me in the CurseForge comments if a class ability or range zone needs attention.</p>
 
 <h2 style="color: #73c9c4;">Changelog</h2>
+
+<p><strong>1.6.1 - Forever and Retail</strong></p>
+
+<ul>
+  <li>Added an optional player mana bar below the range bar, with a setting to show it only while a Druid is shapeshifted.</li>
+  <li>Increased the player health bar's default height from 10 to 12 UI units; the mana bar uses the same height.</li>
+</ul>
 
 <p><strong>1.6.0 - Forever and Retail</strong></p>
 
