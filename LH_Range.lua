@@ -470,7 +470,11 @@ local function UpdateRange()
             if sameResource and lastPower ~= nil and power ~= lastPower then
                 gainGlow:Hide()
                 lossGlow:Hide()
-                ShowPowerChange(power > lastPower and gainGlow or lossGlow, lastPower, power, maximum)
+                if powerType == 3 and power > lastPower then
+                    feedbackRemaining, activeGlow = nil, nil
+                else
+                    ShowPowerChange(power > lastPower and gainGlow or lossGlow, lastPower, power, maximum)
+                end
             elseif not sameResource or lastPower == nil then
                 gainGlow:Hide()
                 lossGlow:Hide()
@@ -494,7 +498,11 @@ local function UpdateRange()
                 lossGlow:Hide()
                 gainGlow:Hide()
                 protectedLossGlow:Show()
-                protectedGainGlow:Show()
+                if powerType == 3 then
+                    protectedGainGlow:Hide()
+                else
+                    protectedGainGlow:Show()
+                end
                 feedbackRemaining, activeGlow = nil, nil
                 lastPower, lastMaximum, lastPowerType = nil,
                     Public(maximum) and maximum or nil, powerType
