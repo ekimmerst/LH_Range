@@ -1,10 +1,12 @@
 local ADDON_NAME = ...
 local Addon = {}
 LH_Range = Addon
-local bar, fill, lossFill, healthFrame, healthBar, healthColorCurve, manaFrame, manaBar, gainGlow, lossGlow, protectedGainGlow, protectedLossGlow
+local bar, fill, lossFill, healthFrame, healthBar, healthColorCurve, manaFrame, manaBar, manaSpark, gainGlow, lossGlow, protectedGainGlow, protectedLossGlow
 local label, cooldownLabel, cooldownClose, cooldownBinding, handle, resizing
 local previousCooldownSpell, wasOnCooldown, flashRemaining = nil, false, 0
 local lastPower, lastMaximum, lastPowerType, feedbackRemaining, activeGlow
+local manaCastEnd
+local pendingManaSpellID, pendingManaSpellAt
 local spells = {}
 local petCharge
 local meleeBook
@@ -571,6 +573,46 @@ local function UpdateMana()
     manaBar:SetMinMaxValues(0, maximum)
     manaBar:SetValue(value)
 end
+local function UpdateManaSpark()
+    if not manaSpark then return end
+    if not LH_RangeDB.manaSparkEnabled or not manaCastEnd then
+        manaSpark:Hide()
+        return
+    end
+    local remaining = manaCastEnd - GetTime()
+    if remaining <= 0 then
+        manaCastEnd = nil
+        manaSpark:Hide()
+        return
+    end
+    if not manaFrame:IsShown() then manaSpark:Hide(); return end
+    manaSpark:SetSize(16, manaBar:GetHeight() * 2)
+    manaSpark:ClearAllPoints()
+    manaSpark:SetPoint("CENTER", manaBar, "LEFT", manaBar:GetWidth() * remaining / 5, 0)
+    manaSpark:Show()
+end
+local function CostsMana(spellID)
+    if not Public(spellID) or type(spellID) ~= "number" then return false end
+    local getCosts = C_Spell and C_Spell.GetSpellPowerCost or GetSpellPowerCost
+    if not getCosts then return false end
+    local ok, costs = pcall(getCosts, spellID)
+    if not ok or not Public(costs) or type(costs) ~= "table" then return false end
+    for _, info in ipairs(costs) do
+        if Public(info.type) and info.type == 0
+            and Public(info.cost) and type(info.cost) == "number" and info.cost > 0 then
+            return true
+        end
+    end
+    return false
+end
+local function StartManaSpark(spellID, costKnown)
+    if not LH_RangeDB.enabled or not LH_RangeDB.manaSparkEnabled or not LH_RangeDB.manaEnabled then return end
+    local ok, powerType = pcall(UnitPowerType, "player")
+    if not ok or not Public(powerType) or (powerType ~= 0 and currentClass ~= "DRUID")
+        or not (costKnown or CostsMana(spellID)) then return end
+    manaCastEnd = GetTime() + 5
+    UpdateManaSpark()
+end
 local function SetLocked(locked)
     StopMoving()
     FinishResize()
@@ -590,6 +632,7 @@ local function Initialize()
     if type(LH_RangeDB.enabled) ~= "boolean" then LH_RangeDB.enabled = true end
     if type(LH_RangeDB.healthEnabled) ~= "boolean" then LH_RangeDB.healthEnabled = true end
     if type(LH_RangeDB.manaEnabled) ~= "boolean" then LH_RangeDB.manaEnabled = false end
+    if type(LH_RangeDB.manaSparkEnabled) ~= "boolean" then LH_RangeDB.manaSparkEnabled = false end
     if type(LH_RangeDB.manaDruidFormOnly) ~= "boolean" then LH_RangeDB.manaDruidFormOnly = false end
     if type(LH_RangeDB.powerEnabled) ~= "boolean" then LH_RangeDB.powerEnabled = true end
     if LH_RangeDB.locked == nil then LH_RangeDB.locked = true end
@@ -599,7 +642,7 @@ local function Initialize()
     end
     LH_LayoutProfiles:Register(ADDON_NAME, LH_RangeDB, LH_RangeDB,
         {"position", "widthFactor", "heightFactor", "locked", "enabled",
-            "healthEnabled", "manaEnabled", "manaDruidFormOnly", "powerEnabled"})
+            "healthEnabled", "manaEnabled", "manaSparkEnabled", "manaDruidFormOnly", "powerEnabled"})
     bar = CreateFrame("Frame", "LH_RangeFrame", UIParent, "BackdropTemplate")
     bar:SetFrameStrata("MEDIUM")
     bar:SetMovable(true)
@@ -651,6 +694,15 @@ local function Initialize()
     manaBar:SetValue(1)
     manaBar:SetStatusBarColor(0, .45, 1)
     manaBar:EnableMouse(false)
+    local sparkOverlay = CreateFrame("Frame", nil, manaBar)
+    sparkOverlay:SetAllPoints(manaBar)
+    sparkOverlay:SetFrameLevel(manaBar:GetFrameLevel() + 5)
+    sparkOverlay:EnableMouse(false)
+    manaSpark = sparkOverlay:CreateTexture(nil, "OVERLAY")
+    manaSpark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+    manaSpark:SetBlendMode("ADD")
+    manaSpark:SetAlpha(.65)
+    manaSpark:Hide()
     if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor
         and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear then
         healthColorCurve = C_CurveUtil.CreateColorCurve()
@@ -770,11 +822,35 @@ local function Initialize()
     UpdateMana()
 end
 local events = CreateFrame("Frame")
-for _, event in ipairs({"ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "SPELLS_CHANGED", "UNIT_PET", "PET_BAR_UPDATE", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UPDATE_SHAPESHIFT_FORM", "UNIT_HEALTH", "UNIT_MAXHEALTH"}) do events:RegisterEvent(event) end
-events:SetScript("OnEvent", function(_, event, name)
+for _, event in ipairs({"ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "SPELLS_CHANGED", "UNIT_PET", "PET_BAR_UPDATE", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UPDATE_SHAPESHIFT_FORM", "UNIT_HEALTH", "UNIT_MAXHEALTH"}) do events:RegisterEvent(event) end
+events:SetScript("OnEvent", function(_, event, name, arg2, arg3, arg4)
     if event == "ADDON_LOADED" then
         if name == ADDON_NAME and not bar then Initialize() end
     elseif bar then
+        if event == "UNIT_SPELLCAST_SENT" then
+            if name == "player" then
+                pendingManaSpellID, pendingManaSpellAt = nil, nil
+                if currentClass == "DRUID" and CostsMana(arg4) then
+                    pendingManaSpellID, pendingManaSpellAt = arg4, GetTime()
+                end
+            end
+            return
+        end
+        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+            if name == "player" then
+                local costKnown = Public(arg3) and arg3 == pendingManaSpellID
+                    and pendingManaSpellAt and GetTime() - pendingManaSpellAt <= 10
+                pendingManaSpellID, pendingManaSpellAt = nil, nil
+                StartManaSpark(arg3, costKnown)
+            end
+            return
+        end
+        if event == "PLAYER_ENTERING_WORLD"
+            or (event == "UNIT_DISPLAYPOWER" and name == "player" and currentClass ~= "DRUID") then
+            manaCastEnd = nil
+            manaSpark:Hide()
+            pendingManaSpellID, pendingManaSpellAt = nil, nil
+        end
         if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
             if name == "player" then UpdateHealth() end
             return
@@ -783,7 +859,7 @@ events:SetScript("OnEvent", function(_, event, name)
             or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER") and name ~= "player" then return end
         if event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
             or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER"
-            or event == "UPDATE_SHAPESHIFT_FORM" then UpdateMana() end
+            or event == "UPDATE_SHAPESHIFT_FORM" then UpdateMana(); UpdateManaSpark() end
         if event == "SPELLS_CHANGED" or event == "PLAYER_ENTERING_WORLD" or event == "UNIT_PET"
             or event == "PET_BAR_UPDATE" then RefreshSpells() end
         if event == "PLAYER_TARGET_CHANGED" then warriorZone = nil; ResetPowerFeedback() end
@@ -795,6 +871,7 @@ end)
 local elapsedTotal = 0
 events:SetScript("OnUpdate", function(_, elapsed)
     if not bar or not LH_RangeDB.enabled then return end
+    if manaCastEnd then UpdateManaSpark() end
     if resizing then
         if not IsMouseButtonDown("LeftButton") then FinishResize()
         else
@@ -822,7 +899,7 @@ end)
 SLASH_LH_RANGE1 = "/lh_range"
 function Addon:GetOption(key)
     if LH_RangeDB and LH_RangeDB[key] ~= nil then return LH_RangeDB[key] end
-    if key == "manaEnabled" or key == "manaDruidFormOnly" then return false end
+    if key == "manaEnabled" or key == "manaSparkEnabled" or key == "manaDruidFormOnly" then return false end
     if key == "enabled" or key == "locked" or key == "healthEnabled" or key == "powerEnabled" then return true end
     return 1
 end
@@ -830,6 +907,10 @@ function Addon:SetEnabled(enabled)
     if not bar then return end
     StopMoving(); FinishResize()
     LH_RangeDB.enabled = enabled == true
+    if not LH_RangeDB.enabled then
+        manaCastEnd, pendingManaSpellID, pendingManaSpellAt = nil, nil, nil
+        manaSpark:Hide()
+    end
     UpdateRange()
     if self.RefreshSettings then self:RefreshSettings() end
 end
@@ -842,13 +923,27 @@ end
 function Addon:SetManaEnabled(enabled)
     if not manaFrame then return end
     LH_RangeDB.manaEnabled = enabled == true
+    if not LH_RangeDB.manaEnabled then
+        manaCastEnd, pendingManaSpellID, pendingManaSpellAt = nil, nil, nil
+    end
     UpdateMana()
+    UpdateManaSpark()
+    if self.RefreshSettings then self:RefreshSettings() end
+end
+function Addon:SetManaSparkEnabled(enabled)
+    if not manaSpark then return end
+    LH_RangeDB.manaSparkEnabled = enabled == true
+    if not LH_RangeDB.manaSparkEnabled then
+        manaCastEnd, pendingManaSpellID, pendingManaSpellAt = nil, nil, nil
+    end
+    UpdateManaSpark()
     if self.RefreshSettings then self:RefreshSettings() end
 end
 function Addon:SetManaDruidFormOnly(enabled)
     if not manaFrame then return end
     LH_RangeDB.manaDruidFormOnly = enabled == true
     UpdateMana()
+    UpdateManaSpark()
     if self.RefreshSettings then self:RefreshSettings() end
 end
 function Addon:SetPowerEnabled(enabled)

@@ -94,6 +94,9 @@ local function Build(category, layout)
     local mana = Proxy(category, "manaEnabled", "boolean", "Show player mana bar", false,
         function() return Addon:GetOption("manaEnabled") end, function(v) Addon:SetManaEnabled(v) end)
     Settings.CreateCheckbox(category, mana, "Show player mana directly below the range bar. Saved per character.")
+    local manaSpark = Proxy(category, "manaSparkEnabled", "boolean", "Show mana regeneration spark", false,
+        function() return Addon:GetOption("manaSparkEnabled") end, function(v) Addon:SetManaSparkEnabled(v) end)
+    Settings.CreateCheckbox(category, manaSpark, "Show an estimated five-second timer on the LH Range mana bar after a successful mana-costing spell, like LH MP5. Requires the mana bar. Disabled by default; saved per character.")
     local druidForm = Proxy(category, "manaDruidFormOnly", "boolean", "Show mana only in Druid forms", false,
         function() return Addon:GetOption("manaDruidFormOnly") end, function(v) Addon:SetManaDruidFormOnly(v) end)
     Settings.CreateCheckbox(category, druidForm, "For Druids, show the mana bar only while shapeshifted. Other classes are unaffected. Saved per character.")
